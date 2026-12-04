@@ -2,6 +2,10 @@
 #include "2s2h/GameInteractor/GameInteractor.h"
 #include "2s2h/ShipInit.hpp"
 #include "CameraUtils.h"
+#include "2s2h/PcControls/Mouse.h"
+
+#define CVAR_FREE_LOOK_ENABLED "gEnhancements.Camera.FreeLook.Enable"
+#define CVAR_DEBUG_CAM_ENABLED "gEnhancements.Camera.DebugCam.Enable"
 
 extern "C" {
 #include "macros.h"
@@ -23,6 +27,17 @@ extern bool IsBombchuFocused();
 
 // Static Data Used For Free Camera
 static bool sCanFreeLook = false;
+
+// Right stick free look is opt-in, since by default the right stick is mapped to the C buttons.
+static bool IsStickFreeLookEnabled() {
+    return CVarGetInteger(CVAR_FREE_LOOK_ENABLED, 0) != 0;
+}
+
+// The free look camera handler runs for the right stick option, the mouse, or both. Mouse look steps aside for the
+// Debug Camera, which replaces the camera on its own (the two options are already exclusive in the menu).
+static bool IsFreeLookCameraEnabled() {
+    return IsStickFreeLookEnabled() || (Mouse_IsThirdPersonEnabled() && !CVarGetInteger(CVAR_DEBUG_CAM_ENABLED, 0));
+}
 
 void UpdateFreeLookState(Camera* camera) {
     switch (camera->mode) {
@@ -96,13 +111,25 @@ bool Camera_FreeLook(Camera* camera) {
 
     Camera_ResetActionFuncState(camera, camera->mode);
 
-    f32 yawDiff = -sCamPlayState->state.input[0].cur.right_stick_x * 10.0f *
-                  (CVarGetFloat("gEnhancements.Camera.RightStick.CameraSensitivity.X", 1.0f));
-    f32 pitchDiff = sCamPlayState->state.input[0].cur.right_stick_y * 10.0f *
-                    (CVarGetFloat("gEnhancements.Camera.RightStick.CameraSensitivity.Y", 1.0f));
+    if (IsStickFreeLookEnabled()) {
+        f32 yawDiff = -sCamPlayState->state.input[0].cur.right_stick_x * 10.0f *
+                      (CVarGetFloat("gEnhancements.Camera.RightStick.CameraSensitivity.X", 1.0f));
+        f32 pitchDiff = sCamPlayState->state.input[0].cur.right_stick_y * 10.0f *
+                        (CVarGetFloat("gEnhancements.Camera.RightStick.CameraSensitivity.Y", 1.0f));
 
-    yaw += yawDiff * GameInteractor_InvertControl(GI_INVERT_CAMERA_RIGHT_STICK_X);
-    pitch += pitchDiff * -GameInteractor_InvertControl(GI_INVERT_CAMERA_RIGHT_STICK_Y);
+        yaw += yawDiff * GameInteractor_InvertControl(GI_INVERT_CAMERA_RIGHT_STICK_X);
+        pitch += pitchDiff * -GameInteractor_InvertControl(GI_INVERT_CAMERA_RIGHT_STICK_Y);
+    }
+
+    // #region 2S2H [PcControls] Native mouse look: the delta rotates the camera directly, it is not stick emulation
+    if (Mouse_IsThirdPersonEnabled() && Mouse_IsActive()) {
+        f32 mouseYaw;
+        f32 mousePitch;
+        Mouse_GetCameraLook(&mouseYaw, &mousePitch);
+        yaw += mouseYaw;
+        pitch += mousePitch;
+    }
+    // #endregion
 
     s16 maxPitch = DEG_TO_BINANG(CVarGetFloat("gEnhancements.Camera.FreeLook.MaxPitch", 72.0f));
     s16 minPitch = DEG_TO_BINANG(CVarGetFloat("gEnhancements.Camera.FreeLook.MinPitch", -49.0f));
@@ -152,11 +179,20 @@ bool Camera_FreeLook(Camera* camera) {
 }
 
 bool Camera_CanFreeLook(Camera* camera) {
-    f32 camX = sCamPlayState->state.input[0].cur.right_stick_x * 10.0f;
-    f32 camY = sCamPlayState->state.input[0].cur.right_stick_y * 10.0f;
-    if (!sCanFreeLook && (fabsf(camX) >= 15.0f || fabsf(camY) >= 15.0f)) {
+    if (IsStickFreeLookEnabled()) {
+        f32 camX = sCamPlayState->state.input[0].cur.right_stick_x * 10.0f;
+        f32 camY = sCamPlayState->state.input[0].cur.right_stick_y * 10.0f;
+        if (!sCanFreeLook && (fabsf(camX) >= 15.0f || fabsf(camY) >= 15.0f)) {
+            sCanFreeLook = true;
+        }
+    }
+    // #region 2S2H [PcControls] Moving the mouse takes over the camera, except while locked on to a target, where
+    // the original targeting camera stays in charge
+    if (!sCanFreeLook && Mouse_IsThirdPersonEnabled() && Mouse_IsActive() && Mouse_HasMoved() &&
+        gPlayState != nullptr && GET_PLAYER(gPlayState)->focusActor == NULL) {
         sCanFreeLook = true;
     }
+    // #endregion
     // Pressing Z will "Reset" Camera
     if (CHECK_BTN_ALL(sCamPlayState->state.input[0].press.button, BTN_Z)) {
         sCanFreeLook = false;
@@ -181,7 +217,7 @@ bool Camera_CanFreeLook(Camera* camera) {
 }
 
 void RegisterCameraFreeLook() {
-    COND_VB_SHOULD(VB_USE_CUSTOM_CAMERA, CVarGetInteger("gEnhancements.Camera.FreeLook.Enable", 0), {
+    COND_VB_SHOULD(VB_USE_CUSTOM_CAMERA, IsFreeLookCameraEnabled(), {
         Camera* camera = va_arg(args, Camera*);
         switch (sCameraSettings[camera->setting].cameraModes[camera->mode].funcId) {
             case CAM_FUNC_NORMAL0:
@@ -216,8 +252,8 @@ void RegisterCameraFreeLook() {
         }
     });
 
-    COND_HOOK(OnCameraChangeModeFlags, CVarGetInteger("gEnhancements.Camera.FreeLook.Enable", 0),
-              [](Camera* camera) { UpdateFreeLookState(camera); });
+    COND_HOOK(OnCameraChangeModeFlags, IsFreeLookCameraEnabled(), [](Camera* camera) { UpdateFreeLookState(camera); });
 }
 
-static RegisterShipInitFunc initFunc(RegisterCameraFreeLook, { "gEnhancements.Camera.FreeLook.Enable" });
+static RegisterShipInitFunc initFunc(RegisterCameraFreeLook, { CVAR_FREE_LOOK_ENABLED, CVAR_DEBUG_CAM_ENABLED,
+                                                               CVAR_MOUSE_ENABLED, CVAR_MOUSE_DISABLE_THIRD_PERSON });

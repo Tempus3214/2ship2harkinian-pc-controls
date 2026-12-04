@@ -11,6 +11,9 @@
 #include "HudEditor.h"
 #include "Notification.h"
 #include "2s2h/Enhancements/Trackers/DisplayOverlay.h"
+#include "2s2h/PcControls/Actions.h"
+#include "2s2h/PcControls/Mouse.h"
+#include "2s2h/PcControls/Prompts.h"
 #include <variant>
 #include <ship/utils/StringHelper.h>
 #include <spdlog/fmt/fmt.h>
@@ -158,6 +161,12 @@ static const std::vector<const char*> dashAfterRollOptions = {
 
 static const std::vector<const char*> notificationPosition = {
     "Top Left", "Top Right", "Bottom Left", "Bottom Right", "Hidden",
+};
+
+static const std::vector<const char*> buttonPromptOptions = {
+    "Automatic",        // PC_PROMPTS_AUTOMATIC
+    "Keyboard & Mouse", // PC_PROMPTS_KEYBOARD_MOUSE
+    "Original",         // PC_PROMPTS_ORIGINAL
 };
 
 static const std::vector<const char*> dekuGuardSearchBallsOptions = {
@@ -373,6 +382,136 @@ std::vector<std::string> contributors = {
     "AltoXorg",
     "Alejandro Asenjo Nitti",
 };
+
+// 2S2H [PcControls] Settings > Controls > Mouse
+void BenMenu::AddControlsMouseWidgets(WidgetPath& path) {
+    auto hideWhenMouseOff = [](WidgetInfo& info) {
+        info.isHidden = mBenMenu->disabledMap.at(DISABLE_FOR_MOUSE_OFF).active;
+    };
+
+    path.column = SECTION_COLUMN_1;
+    AddWidget(path, "Mouse", WIDGET_SEPARATOR_TEXT);
+    AddWidget(path, "Enable Mouse Controls", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_MOUSE_ENABLED)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip(
+            "Use the mouse to control the camera in third person and to aim in first person "
+            "(bow, hookshot, Deku bubble, Zora fins, Pictograph Box, telescope).\n\n"
+            "The camera stays under the game's control while Z-targeting, during cutscenes and in scripted "
+            "camera sequences."));
+    AddWidget(path, "Capture Cursor During Gameplay", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_MOUSE_AUTO_CAPTURE)
+        .PreFunc(hideWhenMouseOff)
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
+            "Automatically hide and lock the cursor while playing. It is released in the pause menu, on the title "
+            "and file select screens, and whenever this menu is open.\n\nPress F2 to release or capture it manually."));
+    AddWidget(path, "Capture Cursor on Startup", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_MOUSE_FORCE_CAPTURE_ON_STARTUP)
+        .PreFunc(hideWhenMouseOff)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip(
+            "Also hide and lock the cursor from the moment the game starts, until gameplay begins."));
+    AddWidget(path, "Mouse Smoothing: %.0f%%", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_MOUSE_SMOOTHING)
+        .PreFunc(hideWhenMouseOff)
+        .Options(FloatSliderOptions()
+                     .Tooltip("Smooths out mouse movement at the cost of some responsiveness. 0% uses the raw input.")
+                     .DefaultValue(0.0f)
+                     .IsPercentage()
+                     .Min(0.0f)
+                     .Max(0.9f));
+
+    AddWidget(path, "Camera", WIDGET_SEPARATOR_TEXT).PreFunc(hideWhenMouseOff);
+    AddWidget(path, "Disable Third Person Mouse Camera", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_MOUSE_DISABLE_THIRD_PERSON)
+        .PreFunc(hideWhenMouseOff)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip(
+            "Only use the mouse for first-person aiming and leave the third-person camera to the game."));
+    AddWidget(path, "Camera Horizontal Sensitivity: %.0f%%", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_MOUSE_CAMERA_SENSITIVITY_X)
+        .PreFunc(hideWhenMouseOff)
+        .Options(FloatSliderOptions()
+                     .Tooltip("How fast the third-person camera turns left and right with the mouse.")
+                     .DefaultValue(1.0f)
+                     .IsPercentage()
+                     .Min(0.05f)
+                     .Max(5.0f));
+    AddWidget(path, "Camera Vertical Sensitivity: %.0f%%", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_MOUSE_CAMERA_SENSITIVITY_Y)
+        .PreFunc(hideWhenMouseOff)
+        .Options(FloatSliderOptions()
+                     .Tooltip("How fast the third-person camera tilts up and down with the mouse.")
+                     .DefaultValue(1.0f)
+                     .IsPercentage()
+                     .Min(0.05f)
+                     .Max(5.0f));
+    AddWidget(path, "Invert Camera Horizontal", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_MOUSE_CAMERA_INVERT_X)
+        .PreFunc(hideWhenMouseOff)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip("Moving the mouse right turns the camera left."));
+    AddWidget(path, "Invert Camera Vertical", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_MOUSE_CAMERA_INVERT_Y)
+        .PreFunc(hideWhenMouseOff)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip("Moving the mouse up makes the camera look down."));
+
+    AddWidget(path, "Keyboard & Mouse", WIDGET_SEPARATOR_TEXT);
+    AddWidget(path, "Apply PC Keyboard & Mouse Layout", WIDGET_BUTTON)
+        .Callback([](WidgetInfo& info) {
+            RegisterPopup("PC Keyboard & Mouse Layout",
+                          "This replaces all keyboard and mouse bindings with the PC layout. Gamepad bindings are "
+                          "not changed.\n\n"
+                          "Move: WASD    Walk: Ctrl    Camera: Mouse\n"
+                          "Interact: E    Roll: Space\n"
+                          "Attack: Left Click    Shield: Right Click / R    Target: Q\n"
+                          "C Buttons: Arrow Keys or F 1 2 3    D-pad Items: 4 5 6 7\n"
+                          "Items Menu: Tab    Map: M    Masks: X    Ocarina: C    Pause: Enter\n\n"
+                          "The arrow keys also equip items in the pause menu and play ocarina notes, with E as the A "
+                          "note.\n\n"
+                          "It also turns on Mouse Controls, D-pad item slots and firing the bow with Left Click, and "
+                          "stops Tab from toggling alternate assets.",
+                          "Apply", "Cancel", []() { PcActions_ApplyPcLayout(); });
+        })
+        .Options(ButtonOptions().Tooltip(
+            "Replace the keyboard and mouse bindings with a layout designed for playing with a keyboard and mouse. "
+            "Every binding can still be changed afterwards in the Bindings window."));
+    AddWidget(path, "Button Prompts", WIDGET_CVAR_COMBOBOX)
+        .CVar(CVAR_PC_BUTTON_PROMPTS)
+        .Options(ComboboxOptions()
+                     .Tooltip("Which buttons are shown in text boxes and tutorials.\n\n"
+                              "- Automatic: the keys or mouse buttons you have bound while you play with the keyboard "
+                              "and mouse, the original buttons while you play with a controller.\n"
+                              "- Keyboard & Mouse: always the keys and mouse buttons.\n"
+                              "- Original: always the original N64 buttons.")
+                     .ComboVec(&buttonPromptOptions)
+                     .DefaultIndex(PC_PROMPTS_AUTOMATIC));
+    path.column = SECTION_COLUMN_2;
+    AddWidget(path, "Aiming", WIDGET_SEPARATOR_TEXT).PreFunc(hideWhenMouseOff);
+    AddWidget(path, "Aim Horizontal Sensitivity: %.0f%%", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_MOUSE_AIM_SENSITIVITY_X)
+        .PreFunc(hideWhenMouseOff)
+        .Options(FloatSliderOptions()
+                     .Tooltip("Mouse sensitivity left and right while aiming in first person or through the "
+                              "telescope. Independent from the camera sensitivity.")
+                     .DefaultValue(1.0f)
+                     .IsPercentage()
+                     .Min(0.05f)
+                     .Max(5.0f));
+    AddWidget(path, "Aim Vertical Sensitivity: %.0f%%", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_MOUSE_AIM_SENSITIVITY_Y)
+        .PreFunc(hideWhenMouseOff)
+        .Options(FloatSliderOptions()
+                     .Tooltip("Mouse sensitivity up and down while aiming. Independent from the camera sensitivity.")
+                     .DefaultValue(1.0f)
+                     .IsPercentage()
+                     .Min(0.05f)
+                     .Max(5.0f));
+    AddWidget(path, "Invert Aim Horizontal", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_MOUSE_AIM_INVERT_X)
+        .PreFunc(hideWhenMouseOff)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip("Moving the mouse right aims left."));
+    AddWidget(path, "Invert Aim Vertical", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_MOUSE_AIM_INVERT_Y)
+        .PreFunc(hideWhenMouseOff)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip("Moving the mouse up aims down."));
+}
 
 void BenMenu::AddSettings() {
     // Add Settings menu
@@ -670,11 +809,12 @@ void BenMenu::AddSettings() {
     AddWidget(path, "Advanced Graphics Options", WIDGET_SEPARATOR_TEXT);
 
     path.sidebarName = "Controls";
-    AddSidebarEntry("Settings", "Controls", 1);
+    AddSidebarEntry("Settings", "Controls", 2);
     AddWidget(path, "Popout Bindings Window", WIDGET_WINDOW_BUTTON)
         .CVar("gWindows.BenInputEditor")
         .WindowName("2S2H Input Editor")
         .Options(ButtonOptions().Tooltip("Enables the separate Bindings Window.").Size(Sizes::Inline));
+    AddControlsMouseWidgets(path);
 
     path.sidebarName = "Overlay";
     path.column = SECTION_COLUMN_1;
@@ -2387,6 +2527,9 @@ void BenMenu::InitElement() {
                return !CVarGetInteger("gEnhancements.Camera.FirstPerson.RightStickEnabled", 0);
            },
             "Right Stick Aiming is Disabled" } },
+        { DISABLE_FOR_MOUSE_OFF,
+          { [](disabledInfo& info) -> bool { return !CVarGetInteger(CVAR_MOUSE_ENABLED, 0); },
+            "Mouse Controls are Disabled" } },
         { DISABLE_FOR_AUTO_SAVE_OFF,
           { [](disabledInfo& info) -> bool { return !CVarGetInteger("gEnhancements.Saving.Autosave", 0); },
             "AutoSave is Disabled" } },

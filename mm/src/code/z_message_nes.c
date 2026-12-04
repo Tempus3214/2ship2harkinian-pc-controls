@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <libultraship/bridge/consolevariablebridge.h>
 #include "2s2h/GameInteractor/GameInteractor.h"
+#include "2s2h/PcControls/Prompts.h"
 
 f32 sNESFontWidths[160] = {
     8.0f,  8.0f,  6.0f,  9.0f,  9.0f,  14.0f, 12.0f, 3.0f,  7.0f,  7.0f,  7.0f,  9.0f,  4.0f,  6.0f,  4.0f,  9.0f,
@@ -927,7 +928,17 @@ void Message_DrawTextNES(PlayState* play, Gfx** gfxP, u16 textDrawPos) {
                         sColorsButtonsNES[(s16)sButtonColorIndicesNES[(u8)character - MESSAGE_BTN_A]].g;
                     msgCtx->textColorB =
                         sColorsButtonsNES[(s16)sButtonColorIndicesNES[(u8)character - MESSAGE_BTN_A]].b;
-                    Message_DrawTextChar(play, &font->charBuf[font->unk_11D88][charTexIndex], &gfx);
+                    // #region 2S2H [PcControls] Show the bound key or mouse button when playing with keyboard and
+                    // mouse, in the same place and colour as the original button
+                    {
+                        const void* pcGlyph = PcPrompts_GetButtonGlyph((u8)character, msgCtx->decodedBuffer.schar,
+                                                                       msgCtx->decodedTextLen, i);
+                        Message_DrawTextChar(play,
+                                             (pcGlyph != NULL) ? (TexturePtr)pcGlyph
+                                                               : &font->charBuf[font->unk_11D88][charTexIndex],
+                                             &gfx);
+                    }
+                    // #endregion
                     msgCtx->textColorR = prevR;
                     msgCtx->textColorG = prevG;
                     msgCtx->textColorB = prevB;

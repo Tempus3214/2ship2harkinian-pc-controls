@@ -115,6 +115,10 @@ CrowdControl* CrowdControl::Instance;
 #include <ship/window/gui/resource/FontFactory.h>
 #include "2s2h/Enhancements/Audio/AudioCollection.h"
 #include "BenGui/BenInputEditorWindow.h"
+#include "2s2h/PcControls/Actions.h"
+#include "2s2h/PcControls/Mouse.h"
+#include "2s2h/PcControls/PcMouseStateManager.h"
+#include <fast/Fast3dGui.h>
 
 OTRGlobals* OTRGlobals::Instance;
 GameInteractor* GameInteractor::Instance;
@@ -166,14 +170,24 @@ OTRGlobals::OTRGlobals() {
         BTN_CUSTOM_OCARINA_DISABLE_SONGS,
         BTN_CUSTOM_OCARINA_PITCH_UP,
         BTN_CUSTOM_OCARINA_PITCH_DOWN,
+        // 2S2H [PcControls] PC actions, translated to N64 buttons in PcActions_TranslatePad
+        BTN_CUSTOM_PC_INTERACT,
+        BTN_CUSTOM_PC_ROLL,
+        BTN_CUSTOM_PC_WALK,
+        BTN_CUSTOM_PC_INVENTORY,
+        BTN_CUSTOM_PC_MAP,
+        BTN_CUSTOM_PC_MASKS,
+        BTN_CUSTOM_PC_OCARINA,
     }));
     context->InitControlDeck(controlDeck);
     context->InitResourceManager({ portArchivePath }, {}, 3, true);
     context->InitConsole();
 
     auto benInputEditorWindow = std::make_shared<BenInputEditorWindow>("gWindows.BenInputEditor", "2S2H Input Editor");
-    benFast3dWindow =
-        std::make_shared<Fast::Fast3dWindow>(std::vector<std::shared_ptr<Ship::GuiWindow>>({ benInputEditorWindow }));
+    // 2S2H [PcControls] Game-aware mouse capture (see PcControls/Mouse.cpp)
+    benFast3dWindow = std::make_shared<Fast::Fast3dWindow>(
+        std::make_shared<Fast::Fast3dGui>(std::vector<std::shared_ptr<Ship::GuiWindow>>({ benInputEditorWindow })),
+        std::make_shared<PcMouseStateManager>());
     context->InitWindow(benFast3dWindow);
 
     BenGui::SetupMenu();
@@ -640,6 +654,10 @@ void OTRGlobals::Initialize() {
     context->GetWindow()->SetAutoCaptureMouse(CVarGetInteger("gSettings.EnableMouse", 0) &&
                                               CVarGetInteger("gSettings.AutoCaptureMouse", 1));
     context->GetWindow()->SetForceCursorVisibility(CVarGetInteger("gSettings.CursorVisibility", 0));
+    // 2S2H [PcControls] Optionally hide and lock the cursor from launch instead of only once gameplay starts
+    if (CVarGetInteger(CVAR_MOUSE_ENABLED, 0) && CVarGetInteger(CVAR_MOUSE_FORCE_CAPTURE_ON_STARTUP, 0)) {
+        Mouse_ForceCaptureUntilStateChange();
+    }
 
     context->InitAudio({ .SampleRate = 32000, .SampleLength = 1024, .DesiredBuffered = 1680 });
 
@@ -970,6 +988,7 @@ extern "C" void InitOTR(int argc, char* argv[]) {
     std::shared_ptr<Ship::Config> conf = OTRGlobals::Instance->context->GetConfig();
     conf->RegisterVersionUpdater(std::make_shared<Ben::ConfigVersion1Updater>());
     conf->RegisterVersionUpdater(std::make_shared<Ben::ConfigVersion2Updater>());
+    conf->RegisterVersionUpdater(std::make_shared<Ben::ConfigVersion3Updater>());
     conf->RunVersionUpdates();
     Ship::Context::GetRawInstance()->GetConsoleVariables()->Save();
 

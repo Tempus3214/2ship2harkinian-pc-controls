@@ -48,6 +48,7 @@
 #include "2s2h/BenPort.h"
 #include "2s2h/GameInteractor/GameInteractor.h"
 #include "2s2h/CustomMessage/CustomMessage.h"
+#include "2s2h/PcControls/Mouse.h"
 #include <libultraship/bridge/consolevariablebridge.h>
 
 void Player_Init(Actor* thisx, PlayState* play);
@@ -8738,6 +8739,16 @@ void func_8083A98C(Actor* thisx, PlayState* play2) {
             newYaw = thisx->focus.rot.y - thisx->shape.rot.y;
             // Add input, clamped to prevent turning too fast
             newYaw += CLAMP(inputX, -0x12C, 0x12C);
+            // #region 2S2H [PcControls] Native mouse look through the telescope, bypassing the per-tick turn limit
+            // that exists for the stick but keeping the original view limits
+            if (Mouse_IsActive()) {
+                f32 mouseYaw;
+                f32 mousePitch;
+                Mouse_GetAimLook(&mouseYaw, &mousePitch);
+                thisx->focus.rot.x = CLAMP(thisx->focus.rot.x + (s32)mousePitch, -0x2EE0, 0x2EE0);
+                newYaw += (s32)mouseYaw;
+            }
+            // #endregion
             // Prevent looking too far left or right of base position
             newYaw = CLAMP(newYaw, -0x3E80, 0x3E80);
             thisx->focus.rot.y = thisx->shape.rot.y + newYaw;
@@ -10056,7 +10067,18 @@ s32 func_8083E514(Player* this, f32* arg2, s16* arg3, PlayState* play) {
         if (this->focusActor != NULL) {
             func_8083C62C(this, true);
         } else {
-            Math_SmoothStepToS(&this->actor.focus.rot.x, (sPlayerControlInput->rel.stick_y * 240.0f), 0xE, 0xFA0, 0x1E);
+            // #region 2S2H [PcControls] With the mouse, over-the-shoulder aim pitch follows the mouse instead of
+            // snapping to the movement stick (which, on keyboard, is also the movement keys)
+            if (Mouse_IsActive()) {
+                f32 mouseYaw;
+                f32 mousePitch;
+                Mouse_GetAimLook(&mouseYaw, &mousePitch);
+                this->actor.focus.rot.x = CLAMP(this->actor.focus.rot.x + (s32)mousePitch, -60 * 240, 60 * 240);
+            } else {
+                Math_SmoothStepToS(&this->actor.focus.rot.x, (sPlayerControlInput->rel.stick_y * 240.0f), 0xE, 0xFA0,
+                                   0x1E);
+            }
+            // #endregion
             func_80832754(this, true);
         }
     } else {
@@ -13545,6 +13567,18 @@ s32 Ship_HandleFirstPersonAiming(PlayState* play, Player* this, s32 arg2) {
         gyroY *= CVarGetFloat("gEnhancements.Camera.FirstPerson.GyroSensitivityY", 1.0f);
     }
 
+    // #region 2S2H [PcControls] Native mouse aiming. Like gyro, it is applied directly to the aim angles rather than
+    // through the clamped stick path, and it does not require the gyro option.
+    s32 mouseAiming = Mouse_IsActive();
+    if (mouseAiming) {
+        f32 mouseYaw;
+        f32 mousePitch;
+        Mouse_GetAimLook(&mouseYaw, &mousePitch);
+        gyroX += mouseYaw;
+        gyroY += mousePitch;
+    }
+    // #endregion
+
     if (CVarGetInteger("gEnhancements.Camera.FirstPerson.RightStickEnabled", 0)) {
         s32 rightStickX = sPlayerControlInput->cur.right_stick_x; // -40 to 40, avg -4 to 4
         s32 rightStickY = sPlayerControlInput->cur.right_stick_y; // -20 to 20, avg -2 to 2
@@ -13561,8 +13595,9 @@ s32 Ship_HandleFirstPersonAiming(PlayState* play, Player* this, s32 arg2) {
 
     if (!func_800B7128(this) && !func_8082EF20(this) && !arg2) { // First person without weapon
         var_s0 = stickY * 0xF0;
+        // 2S2H [PcControls] Mouse aiming accumulates like gyro, so auto-centering must not pull the view back
         if (CVarGetInteger("gEnhancements.Camera.FirstPerson.DisableFirstPersonAutoCenterView", 0) ||
-            CVarGetInteger("gEnhancements.Camera.FirstPerson.GyroEnabled", 0)) {
+            CVarGetInteger("gEnhancements.Camera.FirstPerson.GyroEnabled", 0) || mouseAiming) {
             this->actor.focus.rot.x += var_s0 * 0.1f;
         } else {
             Math_SmoothStepToS(&this->actor.focus.rot.x, var_s0, 0xE, 0xFA0, 0x1E);

@@ -5,6 +5,7 @@
 #include <ship/controller/controldeck/ControlDeck.h>
 #include <ship/utils/StringHelper.h>
 #include "2s2h/BenPort.h"
+#include "2s2h/PcControls/Actions.h"
 #include "2s2h/BenGui/UIWidgets.hpp"
 #include "2s2h/BenGui/BenGui.hpp"
 #ifndef __WIIU__
@@ -271,6 +272,9 @@ void BenInputEditorWindow::DrawButtonLineEditMappingButton(uint8_t port, N64Butt
             break;
         case MAPPING_TYPE_KEYBOARD:
             icon = ICON_FA_KEYBOARD_O;
+            break;
+        case MAPPING_TYPE_MOUSE:
+            icon = ICON_FA_MOUSE_POINTER;
             break;
         case MAPPING_TYPE_UNKNOWN:
             icon = ICON_FA_BUG;
@@ -541,6 +545,9 @@ void BenInputEditorWindow::DrawStickDirectionLineEditMappingButton(uint8_t port,
             break;
         case MAPPING_TYPE_KEYBOARD:
             icon = ICON_FA_KEYBOARD_O;
+            break;
+        case MAPPING_TYPE_MOUSE:
+            icon = ICON_FA_MOUSE_POINTER;
             break;
         case MAPPING_TYPE_UNKNOWN:
             icon = ICON_FA_BUG;
@@ -1304,7 +1311,7 @@ void BenInputEditorWindow::DrawDeviceToggles(uint8_t portIndex) {
     GetButtonColorsForDeviceType(Ship::PhysicalDeviceType::Mouse, mouseButtonColor, mouseButtonHoveredColor);
     ImGui::PushStyleColor(ImGuiCol_Button, mouseButtonColor);
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, mouseButtonHoveredColor);
-    ImGui::Button(StringHelper::Sprintf("%s Mouse", ICON_FA_KEYBOARD_O).c_str());
+    ImGui::Button(StringHelper::Sprintf("%s Mouse", ICON_FA_MOUSE_POINTER).c_str());
     ImGui::PopStyleColor();
     ImGui::PopStyleColor();
 
@@ -1410,6 +1417,21 @@ void BenInputEditorWindow::DrawPortTabContents(uint8_t portIndex) {
                            "but otherwise have no use on their own.");
         DrawButtonLine("M1", portIndex, BTN_CUSTOM_MODIFIER1);
         DrawButtonLine("M2", portIndex, BTN_CUSTOM_MODIFIER2);
+    }
+
+    // 2S2H [PcControls]
+    if (ImGui::CollapsingHeader("PC Actions", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {
+        ImGui::TextWrapped(
+            "Actions for keyboard and mouse play. Interact and Roll both press A, but Interact only when "
+            "A would interact with something (talk, open, grab...) and Roll only when A would move Link "
+            "(roll, curl, swim, jumps while Z-targeting), so they can be bound to different keys.");
+        DrawButtonLine("Interact##PcAction", portIndex, BTN_CUSTOM_PC_INTERACT);
+        DrawButtonLine("Roll##PcAction", portIndex, BTN_CUSTOM_PC_ROLL);
+        DrawButtonLine("Walk##PcAction", portIndex, BTN_CUSTOM_PC_WALK);
+        DrawButtonLine("Items##PcAction", portIndex, BTN_CUSTOM_PC_INVENTORY);
+        DrawButtonLine("Map##PcAction", portIndex, BTN_CUSTOM_PC_MAP);
+        DrawButtonLine("Masks##PcAction", portIndex, BTN_CUSTOM_PC_MASKS);
+        DrawButtonLine("Ocarina##PcAction", portIndex, BTN_CUSTOM_PC_OCARINA);
     }
 
     if (ImGui::CollapsingHeader("Analog Stick", NULL, ImGuiTreeNodeFlags_DefaultOpen)) {

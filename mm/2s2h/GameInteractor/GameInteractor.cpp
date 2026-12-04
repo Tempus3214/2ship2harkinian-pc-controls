@@ -376,6 +376,30 @@ int GameInteractor_InvertControl(GIInvertType type) {
                 result *= -1;
             }
             break;
+        // #region 2S2H [PcControls] Mouse look is independent of the stick inversion settings
+        case GI_INVERT_CAMERA_MOUSE_X:
+            if (CVarGetInteger("gEnhancements.Camera.Mouse.InvertX", 0)) {
+                result *= -1;
+            }
+            break;
+        case GI_INVERT_CAMERA_MOUSE_Y:
+            if (CVarGetInteger("gEnhancements.Camera.Mouse.InvertY", 0)) {
+                result *= -1;
+            }
+            break;
+        case GI_INVERT_AIM_MOUSE_X:
+            if (CVarGetInteger("gEnhancements.Camera.Mouse.AimInvertX", 0)) {
+                result *= -1;
+            }
+            break;
+        case GI_INVERT_AIM_MOUSE_Y:
+            if (CVarGetInteger("gEnhancements.Camera.Mouse.AimInvertY", 0)) {
+                result *= -1;
+            }
+            break;
+        // #endregion
+        default:
+            break;
     }
 
     // Invert all X axis inputs if the Mirrored World mode is enabled
@@ -393,6 +417,8 @@ int GameInteractor_InvertControl(GIInvertType type) {
             case GI_INVERT_FIRST_PERSON_GYRO_X:
             case GI_INVERT_FIRST_PERSON_RIGHT_STICK_X:
             case GI_INVERT_FIRST_PERSON_MOVING_X:
+            case GI_INVERT_CAMERA_MOUSE_X:
+            case GI_INVERT_AIM_MOUSE_X:
                 result *= -1;
                 break;
             default:

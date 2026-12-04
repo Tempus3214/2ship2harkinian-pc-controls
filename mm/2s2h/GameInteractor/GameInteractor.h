@@ -55,6 +55,12 @@ typedef enum {
     GI_INVERT_FIRST_PERSON_RIGHT_STICK_X,
     GI_INVERT_FIRST_PERSON_RIGHT_STICK_Y,
     GI_INVERT_FIRST_PERSON_MOVING_X,
+    // #region 2S2H [PcControls] Native mouse look
+    GI_INVERT_CAMERA_MOUSE_X,
+    GI_INVERT_CAMERA_MOUSE_Y,
+    GI_INVERT_AIM_MOUSE_X,
+    GI_INVERT_AIM_MOUSE_Y,
+    // #endregion
 } GIInvertType;
 
 typedef enum {

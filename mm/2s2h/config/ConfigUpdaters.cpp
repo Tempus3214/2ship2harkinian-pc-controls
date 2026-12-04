@@ -101,4 +101,23 @@ void ConfigVersion2Updater::Update(Ship::Config* conf) {
     MigrateGreatFairySwordBButton(conf);
 }
 
+// Unofficial "Mouse Look" builds stored their master switch in gEnhancements.Camera.Mouse.Enable. Mouse controls now
+// share the gSettings.EnableMouse switch. The sensitivity and invert-Y settings already use the same names.
+static void MigrateMouseLookEnable(Ship::Config* conf) {
+    if (!conf->GetNestedJson().contains("CVars")) {
+        return;
+    }
+    if (CVarGetInteger("gEnhancements.Camera.Mouse.Enable", 0) != 0) {
+        CVarSetInteger("gSettings.EnableMouse", 1);
+    }
+    CVarClear("gEnhancements.Camera.Mouse.Enable");
+}
+
+ConfigVersion3Updater::ConfigVersion3Updater() : ConfigVersionUpdater(3) {
+}
+
+void ConfigVersion3Updater::Update(Ship::Config* conf) {
+    MigrateMouseLookEnable(conf);
+}
+
 } // namespace Ben

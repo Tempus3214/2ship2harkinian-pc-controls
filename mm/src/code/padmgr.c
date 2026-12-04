@@ -40,6 +40,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "z64voice.h"
+#include "2s2h/PcControls/Mouse.h"
+#include "2s2h/PcControls/Actions.h"
+#include "2s2h/PcControls/Prompts.h"
 // extern FaultMgr gFaultMgr;
 
 #define PADMGR_RETRACE_MSG (1 << 0)
@@ -607,6 +610,10 @@ void PadMgr_HandleRetrace(void) {
     // Begin reading controller data
     osContStartReadData(serialEventQueue);
 
+    // #region 2S2H [PcControls] Read the mouse once per game tick, alongside the controllers
+    Mouse_Update();
+    // #endregion
+
     // Execute rumble callback
     if (sPadMgrInstance->rumbleRetraceCallback != NULL) {
         sPadMgrInstance->rumbleRetraceCallback(sPadMgrInstance->rumbleRetraceArg);
@@ -623,6 +630,12 @@ void PadMgr_HandleRetrace(void) {
     if (sPadMgrInstance->isResetting) {
         memset(sPadMgrInstance->pads, 0, sizeof(sPadMgrInstance->pads));
     }
+
+    // #region 2S2H [PcControls] Track the device in use for button prompts, then turn PC actions into N64 buttons
+    // before anything reads the pad
+    PcPrompts_Update();
+    PcActions_TranslatePad(&sPadMgrInstance->pads[0]);
+    // #endregion
 
     // Query controller statuses
     osContStartQuery(serialEventQueue);

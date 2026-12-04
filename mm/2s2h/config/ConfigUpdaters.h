@@ -14,4 +14,10 @@ class ConfigVersion2Updater final : public Ship::ConfigVersionUpdater {
     void Update(Ship::Config* conf) override;
 };
 
+class ConfigVersion3Updater final : public Ship::ConfigVersionUpdater {
+  public:
+    ConfigVersion3Updater();
+    void Update(Ship::Config* conf) override;
+};
+
 } // namespace Ben

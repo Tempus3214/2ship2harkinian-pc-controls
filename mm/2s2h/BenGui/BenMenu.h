@@ -26,6 +26,8 @@ class BenMenu : public Ship::Menu {
     void AddDevTools();
 
   private:
+    void AddControlsMouseWidgets(WidgetPath& path);
+
     bool mMenuElementsInitialized = false;
 };
 } // namespace BenGui
