@@ -9,6 +9,7 @@
 #include "z64save.h"
 #include "BenPort.h"
 #include "2s2h/GameInteractor/GameInteractor.h"
+#include "2s2h/PcControls/Prompts.h"
 #include "2s2h/BenGui/CosmeticEditor.h"
 #include "assets/archives/schedule_dma_static/schedule_dma_static_yar.h"
 #include "assets/archives/icon_item_static/icon_item_static_yar.h"
@@ -4277,7 +4278,7 @@ void Message_DrawOcarinaButtons(PlayState* play, Gfx** gfxP) {
                         gDPSetEnvColor(gfx++, 10, 10, 10, 0);
 
                         gDPLoadTextureBlock(
-                            gfx++, sOcarinaButtonTextures[gOcarinaSongButtons[sOcarinaButtonStepG].buttonIndex[i]],
+                            gfx++, PcPrompts_GetOcarinaNoteTexture(sOcarinaButtonTextures, gOcarinaSongButtons[sOcarinaButtonStepG].buttonIndex[i]),
                             G_IM_FMT_IA, G_IM_SIZ_8b, 16, 16, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
                             G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
 
@@ -4316,7 +4317,7 @@ void Message_DrawOcarinaButtons(PlayState* play, Gfx** gfxP) {
                         gDPSetEnvColor(gfx++, sOcarinaButtonCEnvR, sOcarinaButtonCEnvG, sOcarinaButtonCEnvB, 0);
                     }
 
-                    gDPLoadTextureBlock(gfx++, sOcarinaButtonTextures[sOcarinaButtonIndexBuf[i]], G_IM_FMT_IA,
+                    gDPLoadTextureBlock(gfx++, PcPrompts_GetOcarinaNoteTexture(sOcarinaButtonTextures, sOcarinaButtonIndexBuf[i]), G_IM_FMT_IA,
                                         G_IM_SIZ_8b, 16, 16, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
                                         G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
 

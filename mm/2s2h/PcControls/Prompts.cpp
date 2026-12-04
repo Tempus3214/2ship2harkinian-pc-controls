@@ -16,6 +16,9 @@
 #include <ship/Context.h>
 #include <ship/controller/controldeck/ControlDeck.h>
 
+// BTN_CUSTOM_OCARINA_* (the custom ocarina note buttons)
+#include "2s2h/BenPort.h"
+
 extern "C" {
 #include "controller.h"
 #include "message_data_fmt_nes.h"
@@ -292,8 +295,15 @@ Pixels Symbol(const char* const* rows, int rowCount) {
     return pixels;
 }
 
-// A key with one of the game's own font characters cut out of it, scaled down to fit like the original R and Z.
-bool LetterKey(char letter, Pixels& out) {
+// One of the game's own font characters scaled down to fit a box, as 4-bit coverage. `strength` thickens the strokes
+// so they stay as bold as the original button letters after scaling.
+struct ScaledCharacter {
+    int width = 0;
+    int height = 0;
+    std::array<u8, kGlyphSize * kGlyphSize> coverage{};
+};
+
+bool ScaleFontCharacter(char letter, int boxWidth, int boxHeight, f32 strength, ScaledCharacter& out) {
     const char* path = fontTbl[letter - ' '];
     const u8* raw = (const u8*)ResourceMgr_LoadTexOrDListByName(path);
     if (raw == nullptr) {
@@ -321,20 +331,15 @@ bool LetterKey(char letter, Pixels& out) {
         return false;
     }
 
-    // Space inside the key used by the original R and Z letters
-    constexpr int kBoxX = 3, kBoxY = 2, kBoxWidth = 7, kBoxHeight = 9;
     int sourceWidth = maxX - minX + 1;
     int sourceHeight = maxY - minY + 1;
-    f32 scale = std::min({ (f32)kBoxWidth / sourceWidth, (f32)kBoxHeight / sourceHeight, 1.0f });
-    int width = std::max(1, (int)(sourceWidth * scale + 0.5f));
-    int height = std::max(1, (int)(sourceHeight * scale + 0.5f));
-    int offsetX = kBoxX + (kBoxWidth - width) / 2;
-    int offsetY = kBoxY + (kBoxHeight - height) / 2;
+    f32 scale = std::min({ (f32)boxWidth / sourceWidth, (f32)boxHeight / sourceHeight, 1.0f });
+    out.width = std::max(1, (int)(sourceWidth * scale + 0.5f));
+    out.height = std::max(1, (int)(sourceHeight * scale + 0.5f));
 
-    out = BlankKey();
     constexpr int kSamples = 4;
-    for (int y = 0; y < height; y++) {
-        for (int x = 0; x < width; x++) {
+    for (int y = 0; y < out.height; y++) {
+        for (int x = 0; x < out.width; x++) {
             f32 sum = 0.0f;
             for (int sy = 0; sy < kSamples; sy++) {
                 for (int sx = 0; sx < kSamples; sx++) {
@@ -343,10 +348,28 @@ bool LetterKey(char letter, Pixels& out) {
                     sum += source[py * kGlyphSize + px];
                 }
             }
-            // Strengthened so thin strokes stay as bold as the original button letters after scaling down
-            f32 cut = std::min(15.0f, (sum / (kSamples * kSamples)) * 1.9f);
+            out.coverage[y * kGlyphSize + x] = (u8)std::min(15.0f, (sum / (kSamples * kSamples)) * strength + 0.5f);
+        }
+    }
+    return true;
+}
+
+// A key with one of the game's own font characters cut out of it, scaled down to fit like the original R and Z.
+bool LetterKey(char letter, Pixels& out) {
+    // Space inside the key used by the original R and Z letters
+    constexpr int kBoxX = 3, kBoxY = 2, kBoxWidth = 7, kBoxHeight = 9;
+    ScaledCharacter character;
+    if (!ScaleFontCharacter(letter, kBoxWidth, kBoxHeight, 1.9f, character)) {
+        return false;
+    }
+
+    out = BlankKey();
+    int offsetX = kBoxX + (kBoxWidth - character.width) / 2;
+    int offsetY = kBoxY + (kBoxHeight - character.height) / 2;
+    for (int y = 0; y < character.height; y++) {
+        for (int x = 0; x < character.width; x++) {
             u8& pixel = out[(offsetY + y) * kGlyphSize + offsetX + x];
-            pixel = (u8)std::max(0, (int)(pixel - cut + 0.5f));
+            pixel = (u8)std::max(0, pixel - character.coverage[y * kGlyphSize + x]);
         }
     }
     return true;
@@ -568,6 +591,209 @@ const Glyph* GetGlyph(int input) {
     return result;
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Pause menu and ocarina icons. Unlike text characters, the original icons are 8-bit intensity/alpha textures showing
+// a white button with a black symbol, so the key is drawn the same way: white, with the symbol in black.
+// ---------------------------------------------------------------------------------------------------------------------
+
+bool IsDrawnOnKey(int input) {
+    return !IsMouseInput(input) && input != kKeyClusterInput;
+}
+
+bool DrawKeyIcon(u8* ia8, int width, int height, int input, int offsetX, int offsetY) {
+    Pixels pixels{};
+    if (!BuildPixels(input, pixels)) {
+        return false;
+    }
+    bool onKey = IsDrawnOnKey(input);
+    Pixels shape = onKey ? BlankKey() : pixels;
+
+    for (int y = 0; y < kGlyphSize && offsetY + y < height; y++) {
+        for (int x = 0; x < kGlyphSize && offsetX + x < width; x++) {
+            u8 alpha = shape[y * kGlyphSize + x];
+            if (alpha == 0) {
+                continue;
+            }
+            u8 intensity = onKey ? pixels[y * kGlyphSize + x] : 15;
+            ia8[(offsetY + y) * width + offsetX + x] = (u8)((intensity << 4) | alpha);
+        }
+    }
+    return true;
+}
+
+// The original page tabs are arrow-shaped buttons with a serif letter. The tab is kept and only the letter is
+// replaced: the letter area is filled in from the surrounding shading, and the bound key is written in the same
+// black-outlined white style.
+struct TabLayout {
+    const char* texture;
+    char letter;
+    int boxX0, boxY0, boxX1, boxY1; // Area of the original letter
+};
+
+const TabLayout kZTab = { "__OTR__icon_item_static_yar/gZButtonTex", 'Z', 8, 7, 16, 15 };
+const TabLayout kRTab = { "__OTR__icon_item_static_yar/gRButtonTex", 'R', 6, 7, 15, 15 };
+constexpr int kTabWidth = 24;
+constexpr int kTabHeight = 32;
+
+// The shape to write on a tab for an input: the font character for letters and numbers, the symbol otherwise.
+bool TabMark(int input, int boxWidth, int boxHeight, ScaledCharacter& mark) {
+    auto character = kScancodeCharacters.find(input);
+    if (character != kScancodeCharacters.end()) {
+        return ScaleFontCharacter(character->second, boxWidth, boxHeight, 1.6f, mark);
+    }
+
+    Pixels pixels{};
+    if (!BuildPixels(input, pixels)) {
+        return false;
+    }
+    bool onKey = IsDrawnOnKey(input);
+    int minX = kGlyphSize, minY = kGlyphSize, maxX = -1, maxY = -1;
+    for (int y = 0; y < kGlyphSize; y++) {
+        for (int x = 0; x < kGlyphSize; x++) {
+            bool inMark = onKey ? (pixels[y * kGlyphSize + x] < 8 && BlankKey()[y * kGlyphSize + x] == 15)
+                                : (pixels[y * kGlyphSize + x] > 0);
+            if (inMark) {
+                minX = std::min(minX, x);
+                minY = std::min(minY, y);
+                maxX = std::max(maxX, x);
+                maxY = std::max(maxY, y);
+            }
+        }
+    }
+    if (maxX < 0) {
+        return false;
+    }
+    mark.width = maxX - minX + 1;
+    mark.height = maxY - minY + 1;
+    for (int y = 0; y < mark.height; y++) {
+        for (int x = 0; x < mark.width; x++) {
+            u8 value = pixels[(minY + y) * kGlyphSize + minX + x];
+            mark.coverage[y * kGlyphSize + x] = onKey ? (u8)(15 - value) : value;
+        }
+    }
+    return true;
+}
+
+bool BuildTabIcon(const TabLayout& tab, int input, u8* ia8) {
+    const u8* original = (const u8*)ResourceMgr_LoadTexOrDListByName(tab.texture);
+    if (original == nullptr) {
+        return false;
+    }
+    std::memcpy(ia8, original, kTabWidth * kTabHeight);
+
+    int boxWidth = tab.boxX1 - tab.boxX0 + 1;
+    int boxHeight = tab.boxY1 - tab.boxY0 + 1;
+    ScaledCharacter mark;
+    if (!TabMark(input, boxWidth - 1, boxHeight, mark)) {
+        return false;
+    }
+
+    // Fill in the old letter from the shading on either side of it
+    for (int y = tab.boxY0; y <= tab.boxY1; y++) {
+        int left = ia8[y * kTabWidth + tab.boxX0 - 1] >> 4;
+        int right = ia8[y * kTabWidth + tab.boxX1 + 1] >> 4;
+        for (int x = tab.boxX0; x <= tab.boxX1; x++) {
+            f32 t = (f32)(x - tab.boxX0 + 1) / (boxWidth + 1);
+            int intensity = (int)(left + (right - left) * t + 0.5f);
+            u8& pixel = ia8[y * kTabWidth + x];
+            pixel = (u8)((intensity << 4) | (pixel & 0xF));
+        }
+    }
+
+    // Black outline, then the white mark
+    auto covered = [&](int x, int y) {
+        int mx = x - (tab.boxX0 + (boxWidth - mark.width) / 2);
+        int my = y - (tab.boxY0 + (boxHeight - mark.height) / 2);
+        return mx >= 0 && my >= 0 && mx < mark.width && my < mark.height && mark.coverage[my * kGlyphSize + mx] > 4;
+    };
+    for (int y = 0; y < kTabHeight; y++) {
+        for (int x = 0; x < kTabWidth; x++) {
+            u8& pixel = ia8[y * kTabWidth + x];
+            if (covered(x, y)) {
+                pixel = (u8)(0xF0 | (pixel & 0xF));
+                continue;
+            }
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    if (covered(x + dx, y + dy)) {
+                        pixel &= 0x0F;
+                    }
+                }
+            }
+        }
+    }
+    return true;
+}
+
+// Icon textures are built once per combination of bound inputs and never modified, like the text glyphs.
+std::unordered_map<std::string, std::unique_ptr<u8[]>> sIcons;
+
+template <typename Builder> const u8* GetIcon(const std::string& key, int size, Builder build) {
+    auto cached = sIcons.find(key);
+    if (cached != sIcons.end()) {
+        return cached->second.get();
+    }
+    std::unique_ptr<u8[]> icon(new u8[size]());
+    if (!build(icon.get())) {
+        icon.reset();
+    }
+    const u8* result = icon.get();
+    sIcons[key] = std::move(icon);
+    return result;
+}
+
+const u8* GetTabIcon(const TabLayout& tab, int input) {
+    // Keep the original tab when the key shows the same letter (R on the R key)
+    auto character = kScancodeCharacters.find(input);
+    if (input < 0 || (character != kScancodeCharacters.end() && character->second == tab.letter)) {
+        return nullptr;
+    }
+    return GetIcon(std::string("tab") + tab.letter + std::to_string(input), kTabWidth * kTabHeight,
+                   [&](u8* ia8) { return BuildTabIcon(tab, input, ia8); });
+}
+
+// A single key centred in an icon of the given size
+const u8* GetKeyIcon(int input, int width, int height) {
+    if (input < 0) {
+        return nullptr;
+    }
+    return GetIcon("key" + std::to_string(width) + "x" + std::to_string(height) + "-" + std::to_string(input),
+                   width * height, [&](u8* ia8) {
+                       return DrawKeyIcon(ia8, width, height, input, (width - kKeyWidth) / 2,
+                                          (height - kKeyHeight) / 2);
+                   });
+}
+
+// The three C buttons of "to Equip", as three keys
+const u8* GetEquipIcon() {
+    int inputs[] = { FindKeyboardMouseInput(BTN_CLEFT), FindKeyboardMouseInput(BTN_CDOWN),
+                     FindKeyboardMouseInput(BTN_CRIGHT) };
+    for (int input : inputs) {
+        if (input < 0) {
+            return nullptr;
+        }
+    }
+    constexpr int kWidth = 48, kHeight = 16;
+    std::string key = "equip";
+    for (int input : inputs) {
+        key += "-" + std::to_string(input);
+    }
+    return GetIcon(key, kWidth * kHeight, [&](u8* ia8) {
+        for (int i = 0; i < 3; i++) {
+            if (!DrawKeyIcon(ia8, kWidth, kHeight, inputs[i], i * 16 + 1, 1)) {
+                return false;
+            }
+        }
+        return true;
+    });
+}
+
+// The key that presses A in menus and when playing the ocarina: Interact, or A itself.
+int FindConfirmInput() {
+    int input = FindKeyboardMouseInput(BTN_CUSTOM_PC_INTERACT);
+    return (input >= 0) ? input : FindKeyboardMouseInput(BTN_A);
+}
+
 } // namespace
 
 extern "C" void PcPrompts_Update(void) {
@@ -614,6 +840,73 @@ extern "C" void PcPrompts_Update(void) {
     if (usedKeyboardMouse != usedController) {
         sActiveDevice = usedKeyboardMouse ? InputDevice::KeyboardMouse : InputDevice::Controller;
     }
+}
+
+extern "C" s32 PcPrompts_DrawPauseIcon(Gfx** gfxP, PcPauseIcon icon) {
+    if (!ShowKeyboardMousePrompts()) {
+        return false;
+    }
+
+    // Texture size and first vertex of each icon's quad, as in the original display lists
+    const u8* texture = nullptr;
+    int width = 0, height = 0, vertex = 0;
+    switch (icon) {
+        case PC_PAUSE_ICON_Z:
+            texture = GetTabIcon(kZTab, FindKeyboardMouseInput(BTN_Z));
+            width = kTabWidth, height = kTabHeight, vertex = 8;
+            break;
+        case PC_PAUSE_ICON_R:
+            texture = GetTabIcon(kRTab, FindKeyboardMouseInput(BTN_R));
+            width = kTabWidth, height = kTabHeight, vertex = 12;
+            break;
+        case PC_PAUSE_ICON_A:
+            texture = GetKeyIcon(FindConfirmInput(), 24, 16);
+            width = 24, height = 16, vertex = 0;
+            break;
+        case PC_PAUSE_ICON_C:
+            texture = GetEquipIcon();
+            width = 48, height = 16, vertex = 0;
+            break;
+    }
+    if (texture == nullptr) {
+        return false;
+    }
+
+    Gfx* gfx = *gfxP;
+    gDPPipeSync(gfx++);
+    // The A and C display lists set their own colour; the page tabs use the panel's current one
+    if (icon == PC_PAUSE_ICON_A) {
+        gDPSetPrimColor(gfx++, 0, 0, 0, 100, 255, 255);
+    } else if (icon == PC_PAUSE_ICON_C) {
+        gDPSetPrimColor(gfx++, 0, 0, 255, 150, 0, 255);
+    }
+    gDPLoadTextureBlock(gfx++, texture, G_IM_FMT_IA, G_IM_SIZ_8b, width, height, 0, G_TX_NOMIRROR | G_TX_WRAP,
+                        G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+    gSP2Triangles(gfx++, vertex, vertex + 2, vertex + 3, 0, vertex, vertex + 3, vertex + 1, 0);
+    gDPPipeSync(gfx++);
+    *gfxP = gfx;
+    return true;
+}
+
+extern "C" TexturePtr PcPrompts_GetOcarinaNoteTexture(TexturePtr* table, s32 note) {
+    if (!ShowKeyboardMousePrompts()) {
+        return table[note];
+    }
+
+    // Notes in the order of the original tables: A, C-Down, C-Right, C-Left, C-Up
+    int input = -1;
+    if (CVarGetInteger("gEnhancements.Playback.CustomizeOcarinaControls", 0)) {
+        static const CONTROLLERBUTTONS_T kCustomNotes[] = { BTN_CUSTOM_OCARINA_NOTE_D4, BTN_CUSTOM_OCARINA_NOTE_F4,
+                                                            BTN_CUSTOM_OCARINA_NOTE_A4, BTN_CUSTOM_OCARINA_NOTE_B4,
+                                                            BTN_CUSTOM_OCARINA_NOTE_D5 };
+        input = FindKeyboardMouseInput(kCustomNotes[note]);
+    } else {
+        static const CONTROLLERBUTTONS_T kNotes[] = { BTN_A, BTN_CDOWN, BTN_CRIGHT, BTN_CLEFT, BTN_CUP };
+        input = (note == 0) ? FindConfirmInput() : FindKeyboardMouseInput(kNotes[note]);
+    }
+
+    const u8* texture = GetKeyIcon(input, 16, 16);
+    return (texture != nullptr) ? (TexturePtr)texture : table[note];
 }
 
 extern "C" s32 PcPrompts_IsKeyboardMouseActive(void) {

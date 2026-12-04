@@ -15,6 +15,7 @@
 #include "interface/icon_item_jpn_static/icon_item_jpn_static.h"
 #include "interface/icon_item_vtx_static/icon_item_vtx_static.h"
 #include "BenPort.h"
+#include "2s2h/PcControls/Prompts.h"
 #include <libultraship/bridge/gfxdebuggerbridge.h>
 #include "archives/item_name_static/item_name_static.h"
 #include "archives/map_name_static/map_name_static.h"
@@ -1257,14 +1258,22 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
         gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 150, 140, 90, sPauseZRCursorAlpha);
     }
 
-    gSPDisplayList(POLY_OPA_DISP++, gZButtonIconDL);
+    // #region 2S2H [PcControls] Page tabs show the bound keys when playing with keyboard and mouse
+    if (!PcPrompts_DrawPauseIcon(&POLY_OPA_DISP, PC_PAUSE_ICON_Z)) {
+        gSPDisplayList(POLY_OPA_DISP++, gZButtonIconDL);
+    }
+    // #endregion
 
     if ((pauseCtx->cursorSpecialPos == PAUSE_CURSOR_PAGE_RIGHT) &&
         (!pauseCtx->mainState || (pauseCtx->mainState == PAUSE_MAIN_STATE_UNK))) {
         gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 150, 140, 90, sPauseZRCursorAlpha);
     }
 
-    gSPDisplayList(POLY_OPA_DISP++, gRButtonIconDL);
+    // #region 2S2H [PcControls]
+    if (!PcPrompts_DrawPauseIcon(&POLY_OPA_DISP, PC_PAUSE_ICON_R)) {
+        gSPDisplayList(POLY_OPA_DISP++, gRButtonIconDL);
+    }
+    // #endregion
 
     if (pauseCtx->cursorSpecialPos != 0) {
         j = (pauseCtx->cursorSpecialPos * 4) - 32;
@@ -1346,7 +1355,13 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
             // #region 2S2H - fixed vtx size for correct texture size
             pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = 64 * (1 << 5);
 
-            gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+            // 2S2H [PcControls] Shows the bound key when playing with keyboard and mouse
+
+            if (!PcPrompts_DrawPauseIcon(&POLY_OPA_DISP, PC_PAUSE_ICON_A)) {
+
+                gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+
+            }
             gDPPipeSync(POLY_OPA_DISP++);
             gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
 
@@ -1392,7 +1407,10 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
 
             pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = 64 * (1 << 5);
 
-            gSPDisplayList(POLY_OPA_DISP++, gCButtonIconsDL);
+            // 2S2H [PcControls] "to Equip" shows the bound keys when playing with keyboard and mouse
+            if (!PcPrompts_DrawPauseIcon(&POLY_OPA_DISP, PC_PAUSE_ICON_C)) {
+                gSPDisplayList(POLY_OPA_DISP++, gCButtonIconsDL);
+            }
 
             gDPPipeSync(POLY_OPA_DISP++);
             gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
@@ -1419,7 +1437,13 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
 
                 pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = 96 * (1 << 5);
 
-                gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+                // 2S2H [PcControls] Shows the bound key when playing with keyboard and mouse
+
+                if (!PcPrompts_DrawPauseIcon(&POLY_OPA_DISP, PC_PAUSE_ICON_A)) {
+
+                    gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+
+                }
 
                 gDPPipeSync(POLY_OPA_DISP++);
                 gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);
@@ -1444,7 +1468,13 @@ void KaleidoScope_DrawInfoPanel(PlayState* play) {
 
             pauseCtx->infoPanelVtx[21].v.tc[0] = pauseCtx->infoPanelVtx[23].v.tc[0] = 96 * (1 << 5);
 
-            gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+            // 2S2H [PcControls] Shows the bound key when playing with keyboard and mouse
+
+            if (!PcPrompts_DrawPauseIcon(&POLY_OPA_DISP, PC_PAUSE_ICON_A)) {
+
+                gSPDisplayList(POLY_OPA_DISP++, gAButtonIconDL);
+
+            }
 
             gDPPipeSync(POLY_OPA_DISP++);
             gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 255, 255, 255);

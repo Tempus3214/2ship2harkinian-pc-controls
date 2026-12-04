@@ -7,6 +7,7 @@
 #include "z_en_gakufu.h"
 #include "interface/parameter_static/parameter_static.h"
 #include <libultraship/bridge/consolevariablebridge.h>
+#include "2s2h/PcControls/Prompts.h"
 
 #define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_UPDATE_DURING_OCARINA)
 
@@ -278,7 +279,7 @@ void EnGakufu_Draw(Actor* thisx, PlayState* play) {
 
         MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx);
         gDPSetTextureLUT(POLY_XLU_DISP++, G_TT_NONE);
-        gDPLoadTextureBlock(POLY_XLU_DISP++, sOcarinaBtnWallTextures[this->buttonIndex[i]], G_IM_FMT_IA, G_IM_SIZ_8b,
+        gDPLoadTextureBlock(POLY_XLU_DISP++, PcPrompts_GetOcarinaNoteTexture(sOcarinaBtnWallTextures, this->buttonIndex[i]), G_IM_FMT_IA, G_IM_SIZ_8b,
                             16, 16, 0, G_TX_NOMIRROR | G_TX_CLAMP, G_TX_NOMIRROR | G_TX_CLAMP, 4, 4, G_TX_NOLOD,
                             G_TX_NOLOD);
 
