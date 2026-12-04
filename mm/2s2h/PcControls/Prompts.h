@@ -27,6 +27,9 @@ extern "C" {
 /// Tracks whether the player is currently using the keyboard and mouse or a controller. Call once per game tick.
 void PcPrompts_Update(void);
 
+/// True while the player is using the keyboard and mouse rather than a controller.
+s32 PcPrompts_IsKeyboardMouseActive(void);
+
 /// Returns the 16x16 I4 glyph to draw instead of the button character at `index` of the message text, or NULL to
 /// draw the original glyph.
 const void* PcPrompts_GetButtonGlyph(u8 character, const u8* text, s32 textLen, s32 index);

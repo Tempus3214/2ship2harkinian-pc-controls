@@ -8727,6 +8727,10 @@ void func_8083A98C(Actor* thisx, PlayState* play2) {
             // Pitch:
             inputY = sPlayerControlInput->rel.stick_y * 4;
             inputY *= -GameInteractor_InvertControl(GI_INVERT_TELESCOPE_Y);
+            // 2S2H [PcControls] With keyboard and mouse only the mouse moves the telescope, not the movement keys
+            if (Mouse_ReplacesStickAiming()) {
+                inputY = 0;
+            }
             // Add input, clamped to prevent turning too fast
             thisx->focus.rot.x += CLAMP(inputY, -0x12C, 0x12C);
             // Prevent looking too far up or down
@@ -8735,6 +8739,9 @@ void func_8083A98C(Actor* thisx, PlayState* play2) {
             // Yaw: shape.rot.y is used as a fixed starting position
             inputX = sPlayerControlInput->rel.stick_x * -4;
             inputX *= GameInteractor_InvertControl(GI_INVERT_TELESCOPE_X);
+            if (Mouse_ReplacesStickAiming()) {
+                inputX = 0;
+            }
             // Start from current position: no input -> no change
             newYaw = thisx->focus.rot.y - thisx->shape.rot.y;
             // Add input, clamped to prevent turning too fast
@@ -10067,9 +10074,9 @@ s32 func_8083E514(Player* this, f32* arg2, s16* arg3, PlayState* play) {
         if (this->focusActor != NULL) {
             func_8083C62C(this, true);
         } else {
-            // #region 2S2H [PcControls] With the mouse, over-the-shoulder aim pitch follows the mouse instead of
-            // snapping to the movement stick (which, on keyboard, is also the movement keys)
-            if (Mouse_IsActive()) {
+            // #region 2S2H [PcControls] With keyboard and mouse, over-the-shoulder aim pitch follows the mouse instead
+            // of snapping to the movement keys
+            if (Mouse_ReplacesStickAiming()) {
                 f32 mouseYaw;
                 f32 mousePitch;
                 Mouse_GetAimLook(&mouseYaw, &mousePitch);
@@ -13544,8 +13551,10 @@ s32 Ship_HandleFirstPersonAiming(PlayState* play, Player* this, s32 arg2) {
     float gyroX = 0.0f;
     float gyroY = 0.0f;
 
+    // 2S2H [PcControls] With keyboard and mouse only the mouse aims; the movement keys do not turn the view
     if (!(CVarGetInteger("gEnhancements.Camera.FirstPerson.MoveInFirstPerson", 0) &&
-          CVarGetInteger("gEnhancements.Camera.FirstPerson.RightStickEnabled", 0))) {
+          CVarGetInteger("gEnhancements.Camera.FirstPerson.RightStickEnabled", 0)) &&
+        !Mouse_ReplacesStickAiming()) {
         s32 leftStickX = sPlayerControlInput->rel.stick_x; // -60 to 60
         s32 leftStickY = sPlayerControlInput->rel.stick_y; // -60 to 60
 

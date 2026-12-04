@@ -48,6 +48,10 @@ void Mouse_Update(void);
 /// True when mouse controls are enabled and the cursor is captured by the game window.
 s32 Mouse_IsActive(void);
 
+/// True when the mouse is the only thing that aims: mouse aiming is active and the player is using the keyboard and
+/// mouse, so the movement keys (the stick) should not turn the view in first person or through the telescope.
+s32 Mouse_ReplacesStickAiming(void);
+
 /// True when mouse controls should drive the third-person (Free Look) camera.
 s32 Mouse_IsThirdPersonEnabled(void);
 

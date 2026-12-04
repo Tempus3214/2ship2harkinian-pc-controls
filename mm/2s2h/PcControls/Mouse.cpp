@@ -1,6 +1,7 @@
 #include "2s2h/PcControls/Mouse.h"
 #include "2s2h/PcControls/Actions.h"
 #include "2s2h/PcControls/PcMouseStateManager.h"
+#include "2s2h/PcControls/Prompts.h"
 
 #include <algorithm>
 #include <cmath>
@@ -115,6 +116,10 @@ extern "C" void Mouse_ForceCaptureUntilStateChange(void) {
 extern "C" s32 Mouse_IsActive(void) {
     std::shared_ptr<Ship::Window> window = GetWindow();
     return IsMouseEnabled() && window != nullptr && window->IsMouseCaptured();
+}
+
+extern "C" s32 Mouse_ReplacesStickAiming(void) {
+    return Mouse_IsActive() && PcPrompts_IsKeyboardMouseActive();
 }
 
 extern "C" s32 Mouse_IsThirdPersonEnabled(void) {

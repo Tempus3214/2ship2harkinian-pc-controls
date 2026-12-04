@@ -616,6 +616,10 @@ extern "C" void PcPrompts_Update(void) {
     }
 }
 
+extern "C" s32 PcPrompts_IsKeyboardMouseActive(void) {
+    return sActiveDevice == InputDevice::KeyboardMouse;
+}
+
 extern "C" const void* PcPrompts_GetButtonGlyph(u8 character, const u8* text, s32 textLen, s32 index) {
     if (!ShowKeyboardMousePrompts()) {
         return nullptr;
