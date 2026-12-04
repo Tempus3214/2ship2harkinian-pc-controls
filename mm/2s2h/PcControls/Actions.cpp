@@ -19,6 +19,7 @@ extern "C" {
 #include "functions.h"
 #include "variables.h"
 extern PlayState* gPlayState;
+void Player_Action_43(Player* thisx, PlayState* play);
 }
 
 namespace {
@@ -145,6 +146,94 @@ void RequestOcarina(OSContPad* pad) {
     Audio_PlaySfx(NA_SE_SY_ERROR);
 }
 
+bool IsBow(ItemId item) {
+    return item == ITEM_BOW || item == ITEM_BOW_FIRE || item == ITEM_BOW_ICE || item == ITEM_BOW_LIGHT;
+}
+
+bool IsAimItem(ItemId item) {
+    return IsBow(item) || item == ITEM_HOOKSHOT;
+}
+
+bool IsSameAimItem(ItemId a, ItemId b) {
+    return (IsBow(a) && IsBow(b)) || (a == b);
+}
+
+// First-person aiming with a bow or the hookshot (the state that A or R leaves in the original game).
+bool IsAimingInFirstPerson(Player* player) {
+    return player->actionFunc == Player_Action_43 && player->unk_AA5 == PLAYER_UNKAA5_3;
+}
+
+// The usable C button (or D-pad slot, when D-pad item slots are on) holding the given item, or 0.
+u16 FindItemButton(ItemId item) {
+    const std::pair<EquipSlot, u16> cButtons[] = {
+        { EQUIP_SLOT_C_LEFT, BTN_CLEFT },
+        { EQUIP_SLOT_C_DOWN, BTN_CDOWN },
+        { EQUIP_SLOT_C_RIGHT, BTN_CRIGHT },
+    };
+    for (const auto& [slot, button] : cButtons) {
+        if (IsSameAimItem((ItemId)GET_CUR_FORM_BTN_ITEM(slot), item) &&
+            gSaveContext.buttonStatus[slot] != BTN_DISABLED) {
+            return button;
+        }
+    }
+
+    if (CVarGetInteger("gEnhancements.Dpad.DpadEquips", 0)) {
+        const std::pair<DpadEquipSlot, u16> dpadButtons[] = {
+            { EQUIP_SLOT_D_RIGHT, BTN_DRIGHT },
+            { EQUIP_SLOT_D_LEFT, BTN_DLEFT },
+            { EQUIP_SLOT_D_DOWN, BTN_DDOWN },
+            { EQUIP_SLOT_D_UP, BTN_DUP },
+        };
+        for (const auto& [slot, button] : dpadButtons) {
+            if (IsSameAimItem((ItemId)DPAD_GET_CUR_FORM_BTN_ITEM(slot), item) &&
+                gSaveContext.shipSaveContext.dpad.status[slot] != BTN_DISABLED) {
+                return button;
+            }
+        }
+    }
+    return 0;
+}
+
+// Aim: holding the action aims the bow or the hookshot, by pressing the button the item is on, exactly as if that
+// button had been pressed. The item Link is holding, or else the one aimed last, is preferred.
+ItemId sLastAimItem = ITEM_BOW;
+bool sAimStarted = false;
+
+void StartAiming(OSContPad* pad) {
+    if (!IsInGameplay()) {
+        return;
+    }
+    Player* player = GET_PLAYER(gPlayState);
+    if (player->transformation != PLAYER_FORM_HUMAN || IsAimingInFirstPerson(player)) {
+        return;
+    }
+
+    ItemId heldItem = (ItemId)player->heldItemId;
+    const ItemId candidates[] = { IsAimItem(heldItem) ? heldItem : sLastAimItem, ITEM_BOW, ITEM_HOOKSHOT };
+    for (ItemId item : candidates) {
+        u16 button = FindItemButton(item);
+        if (button != 0) {
+            pad->button |= button;
+            sLastAimItem = item;
+            sAimStarted = true;
+            return;
+        }
+    }
+}
+
+// Letting go of Aim leaves first-person aiming the way the original game does, keeping the item in hand. A is used
+// rather than R, since the Arrow Cycle option uses R while aiming. Over-the-shoulder aiming (while Z-targeting) ends
+// on its own when Z is released, as in the original game.
+void StopAiming(OSContPad* pad) {
+    if (!sAimStarted) {
+        return;
+    }
+    sAimStarted = false;
+    if (IsInGameplay() && IsAimingInFirstPerson(GET_PLAYER(gPlayState))) {
+        pad->button |= BTN_A;
+    }
+}
+
 } // namespace
 
 extern "C" void PcActions_TranslatePad(OSContPad* pad) {
@@ -178,6 +267,12 @@ extern "C" void PcActions_TranslatePad(OSContPad* pad) {
     }
     if (sLatchedA != 0) {
         pad->button |= BTN_A;
+    }
+
+    if (pressed & BTN_CUSTOM_PC_AIM) {
+        StartAiming(pad);
+    } else if (!(actions & BTN_CUSTOM_PC_AIM)) {
+        StopAiming(pad);
     }
 
     if (actions & BTN_CUSTOM_PC_WALK) {
@@ -240,7 +335,7 @@ extern "C" void PcActions_ApplyPcLayout(void) {
 
     const std::pair<CONTROLLERBUTTONS_T, Ship::MouseBtn> mouseButtons[] = {
         { BTN_B, Ship::LUS_MOUSE_BTN_LEFT },
-        { BTN_R, Ship::LUS_MOUSE_BTN_RIGHT },
+        { BTN_CUSTOM_PC_AIM, Ship::LUS_MOUSE_BTN_RIGHT },
     };
     for (const auto& [bitmask, mouseButton] : mouseButtons) {
         auto button = controller->GetButton(bitmask);

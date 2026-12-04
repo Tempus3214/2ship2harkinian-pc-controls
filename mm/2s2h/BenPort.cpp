@@ -172,6 +172,7 @@ OTRGlobals::OTRGlobals() {
         BTN_CUSTOM_OCARINA_PITCH_DOWN,
         // 2S2H [PcControls] PC actions, translated to N64 buttons in PcActions_TranslatePad
         BTN_CUSTOM_PC_INTERACT,
+        BTN_CUSTOM_PC_AIM,
         BTN_CUSTOM_PC_ROLL,
         BTN_CUSTOM_PC_WALK,
         BTN_CUSTOM_PC_INVENTORY,

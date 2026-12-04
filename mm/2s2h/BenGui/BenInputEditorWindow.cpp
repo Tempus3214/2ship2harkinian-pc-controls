@@ -1427,6 +1427,7 @@ void BenInputEditorWindow::DrawPortTabContents(uint8_t portIndex) {
             "(roll, curl, swim, jumps while Z-targeting), so they can be bound to different keys.");
         DrawButtonLine("Interact##PcAction", portIndex, BTN_CUSTOM_PC_INTERACT);
         DrawButtonLine("Roll##PcAction", portIndex, BTN_CUSTOM_PC_ROLL);
+        DrawButtonLine("Aim##PcAction", portIndex, BTN_CUSTOM_PC_AIM);
         DrawButtonLine("Walk##PcAction", portIndex, BTN_CUSTOM_PC_WALK);
         DrawButtonLine("Items##PcAction", portIndex, BTN_CUSTOM_PC_INVENTORY);
         DrawButtonLine("Map##PcAction", portIndex, BTN_CUSTOM_PC_MAP);

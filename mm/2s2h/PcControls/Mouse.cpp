@@ -1,4 +1,5 @@
 #include "2s2h/PcControls/Mouse.h"
+#include "2s2h/PcControls/Actions.h"
 #include "2s2h/PcControls/PcMouseStateManager.h"
 
 #include <algorithm>
@@ -194,8 +195,9 @@ void PcMouseStateManager::UpdateMouseCapture() {
 }
 
 // The first time mouse controls are enabled, give the mouse buttons sensible defaults so the player can fight and aim
-// straight away: left click attacks (B), right click raises the shield (R). This happens only once, so bindings the
-// player later changes or removes in the input editor are never re-added. Existing mouse bindings are left alone.
+// straight away: left click attacks (B), holding right click aims the bow or hookshot. This happens only once, so
+// bindings the player later changes or removes in the input editor are never re-added. Existing mouse bindings are left
+// alone.
 static void ApplyDefaultMouseBindingsOnce() {
     if (CVarGetInteger(CVAR_MOUSE_DEFAULT_BINDINGS_APPLIED, 0)) {
         return;
@@ -213,7 +215,7 @@ static void ApplyDefaultMouseBindingsOnce() {
     if (!hasMouseBindings) {
         const std::pair<CONTROLLERBUTTONS_T, Ship::MouseBtn> defaults[] = {
             { BTN_B, Ship::LUS_MOUSE_BTN_LEFT },
-            { BTN_R, Ship::LUS_MOUSE_BTN_RIGHT },
+            { BTN_CUSTOM_PC_AIM, Ship::LUS_MOUSE_BTN_RIGHT },
         };
         for (const auto& [bitmask, mouseButton] : defaults) {
             auto button = controller->GetButton(bitmask);

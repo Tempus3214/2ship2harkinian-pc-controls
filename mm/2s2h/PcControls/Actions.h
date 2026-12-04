@@ -18,8 +18,9 @@
 #include "PR/os_cont.h"
 
 // Bits above the N64 buttons and the custom ocarina buttons. Values are stored in the saved bindings, so they must
-// not change. 0x02000000 is currently unused.
+// not change.
 #define BTN_CUSTOM_PC_INTERACT ((CONTROLLERBUTTONS_T)0x01000000)
+#define BTN_CUSTOM_PC_AIM ((CONTROLLERBUTTONS_T)0x02000000)
 #define BTN_CUSTOM_PC_ROLL ((CONTROLLERBUTTONS_T)0x04000000)
 #define BTN_CUSTOM_PC_WALK ((CONTROLLERBUTTONS_T)0x08000000)
 #define BTN_CUSTOM_PC_INVENTORY ((CONTROLLERBUTTONS_T)0x10000000)
@@ -28,8 +29,8 @@
 #define BTN_CUSTOM_PC_OCARINA ((CONTROLLERBUTTONS_T)0x80000000)
 
 #define BTN_CUSTOM_PC_ALL                                                                                             \
-    (BTN_CUSTOM_PC_INTERACT | BTN_CUSTOM_PC_ROLL | BTN_CUSTOM_PC_WALK | BTN_CUSTOM_PC_INVENTORY | BTN_CUSTOM_PC_MAP | \
-     BTN_CUSTOM_PC_MASKS | BTN_CUSTOM_PC_OCARINA)
+    (BTN_CUSTOM_PC_INTERACT | BTN_CUSTOM_PC_AIM | BTN_CUSTOM_PC_ROLL | BTN_CUSTOM_PC_WALK | BTN_CUSTOM_PC_INVENTORY | \
+     BTN_CUSTOM_PC_MAP | BTN_CUSTOM_PC_MASKS | BTN_CUSTOM_PC_OCARINA)
 
 #ifdef __cplusplus
 extern "C" {
