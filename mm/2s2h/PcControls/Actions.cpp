@@ -234,11 +234,47 @@ void StopAiming(OSContPad* pad) {
     }
 }
 
+// Buttons held this tick only through mouse bindings (not also through a key or the controller).
+CONTROLLERBUTTONS_T GetMouseOnlyButtons() {
+    CONTROLLERBUTTONS_T mouseButtons = 0;
+    CONTROLLERBUTTONS_T otherButtons = 0;
+    auto controller = Ship::Context::GetRawInstance()->GetControlDeck()->GetControllerByPort(0);
+    for (const auto& [bitmask, button] : controller->GetAllButtons()) {
+        for (const auto& [id, mapping] : button->GetAllButtonMappings()) {
+            CONTROLLERBUTTONS_T held = 0;
+            mapping->UpdatePad(held);
+            if (mapping->GetPhysicalDeviceType() == Ship::PhysicalDeviceType::Mouse) {
+                mouseButtons |= held;
+            } else {
+                otherButtons |= held;
+            }
+        }
+    }
+    return mouseButtons & ~otherButtons;
+}
+
+// Mouse buttons only act during gameplay: in the pause menu, text boxes, cutscenes and on the title and file select
+// screens they do nothing (left click would otherwise be B, which closes menus and skips text). A click still held
+// when gameplay resumes stays ignored until it is released.
+CONTROLLERBUTTONS_T sIgnoredMouseButtons = 0;
+
+void IgnoreMouseButtonsOutsideGameplay(OSContPad* pad) {
+    CONTROLLERBUTTONS_T mouseOnly = GetMouseOnlyButtons();
+    if (IsInGameplay()) {
+        sIgnoredMouseButtons &= mouseOnly;
+    } else {
+        sIgnoredMouseButtons |= mouseOnly;
+    }
+    pad->button &= ~(sIgnoredMouseButtons & mouseOnly);
+}
+
 } // namespace
 
 extern "C" void PcActions_TranslatePad(OSContPad* pad) {
     // The previous tick's ocarina request has been handled by the player update by now.
     sOcarinaOverrideSlot = EQUIP_SLOT_NONE;
+
+    IgnoreMouseButtonsOutsideGameplay(pad);
 
     CONTROLLERBUTTONS_T actions = pad->button & BTN_CUSTOM_PC_ALL;
     pad->button &= ~BTN_CUSTOM_PC_ALL;
